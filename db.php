@@ -1,0 +1,48 @@
+<?php
+// ============================================================
+//  db.php  —  Database connection
+//  Reads from environment variables (Railway) with fallbacks
+// ============================================================
+
+define('DB_HOST',    getenv('DB_HOST')    ?: getenv('MYSQLHOST')     ?: 'localhost');
+define('DB_NAME',    getenv('DB_NAME')    ?: getenv('MYSQLDATABASE') ?: 'lunas_pos');
+define('DB_USER',    getenv('DB_USER')    ?: getenv('MYSQLUSER')     ?: 'root');
+define('DB_PASS',    getenv('DB_PASS')    ?: getenv('MYSQLPASSWORD') ?: '');
+define('DB_PORT',    getenv('DB_PORT')    ?: getenv('MYSQLPORT')     ?: '3306');
+define('DB_CHARSET', 'utf8mb4');
+
+$dsn = "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
+
+$options = [
+    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    PDO::ATTR_EMULATE_PREPARES   => false,
+];
+
+try {
+    $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+} catch (PDOException $e) {
+    http_response_code(500);
+    header('Content-Type: application/json');
+    echo json_encode(['success' => false, 'error' => 'Database connection failed: ' . $e->getMessage()]);
+    exit;
+}
+
+// Session helpers
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+function respond(array $data, int $code = 200): void {
+    http_response_code($code);
+    header('Content-Type: application/json');
+    echo json_encode($data);
+    exit;
+}
+
+function requireAuth(): array {
+    if (empty($_SESSION['user'])) {
+        respond(['success' => false, 'error' => 'Not authenticated'], 401);
+    }
+    return $_SESSION['user'];
+}
